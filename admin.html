@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="bn"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#25204f"><title>WB Mock Test Hub: Test Series — Admin Panel</title><style>
+<!DOCTYPE html><html lang="bn"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#25204f"><meta name="admin-build" content="UID-RULES-2026-11-30"><title>WB Mock Test Hub: Test Series — Admin Panel</title><style>
 :root{--p:#5145c7;--bg:#f4f5fa;--card:#fff;--ink:#25283b;--muted:#72798d;--line:#e6e8f0;--soft:#eeedff;--red:#d9475c}*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Inter,system-ui,"Noto Sans Bengali",Arial;color:var(--ink)}button,input,select,textarea{font:inherit}button{border:0;border-radius:9px;padding:10px 13px;background:var(--p);color:white;font-weight:650;cursor:pointer}.secondary{background:var(--soft);color:var(--p)}.danger{background:#ffeaed;color:#b72c43}.good{background:#e4f7eb;color:#137447}input,select,textarea{width:100%;padding:11px;border:1px solid var(--line);border-radius:9px;margin:5px 0 12px;background:white}textarea{min-height:75px}.layout{display:grid;grid-template-columns:245px 1fr;min-height:100vh}.side{background:#25204f;color:#fff;padding:22px 15px;position:sticky;top:0;height:100vh}.brand{font-size:18px;font-weight:850;padding:7px 10px 24px}.side button{display:block;width:100%;text-align:left;background:transparent;color:#d8d5ff;margin:4px 0}.side button.active,.side button:hover{background:#ffffff1b;color:#fff}.main{min-width:0}.top{height:72px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 25px;position:sticky;top:0;z-index:4}.content{padding:25px;max-width:1200px;margin:auto}.card{background:var(--card);border:1px solid var(--line);border-radius:15px;padding:17px;margin:12px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:13px}.stat strong{display:block;font-size:27px;color:var(--p)}.muted{font-size:12px;color:var(--muted)}.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap;justify-content:space-between}.item{border:1px solid var(--line);padding:13px;border-radius:11px;margin:9px 0}.item h3{margin:0 0 6px}.actions{display:flex;gap:7px;flex-wrap:wrap}.hidden{display:none!important}.login{max-width:430px;margin:8vh auto}.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:11px 16px;border-radius:10px;display:none;z-index:20}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:10px;border-bottom:1px solid var(--line)}@media(max-width:760px){.layout{display:block}.side{height:auto;position:relative;padding:12px;display:flex;overflow:auto;gap:5px}.brand{display:none}.side button{white-space:nowrap;width:auto;margin:0}.content{padding:12px}.top{padding:0 13px;height:60px}}
 </style></head><body><div id="root"></div><div class="toast" id="toast"></div><script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script><script>
 const CFG={apiKey:"AIzaSyB71SyzA8YpbM36AL3-OGHgcJ9E974qNDc",authDomain:"wb-exam-mock-hub-bf095-10b68.firebaseapp.com",projectId:"wb-exam-mock-hub-bf095-10b68",storageBucket:"wb-exam-mock-hub-bf095-10b68.firebasestorage.app",messagingSenderId:"260431514547",appId:"1:260431514547:web:87cdb191e4a019d8a6c9"};let auth=null,db=null,user=null,admin=false,cloud=false,section='dashboard';let data={categories:[],exams:[],mocks:[],questions:[],jobs:[],publishedResults:[],studyMaterials:[]},sectionHistory=[];
@@ -23,22 +23,18 @@ function deleteJob(jid){if(!confirm('এই Job Notification মুছবেন?
 function messagesView(){return `<div class="row"><div><h1>🔔 Student Notifications</h1><p class="muted">এখান থেকে সব শিক্ষার্থীর অ্যাপে বার্তা পাঠাতে পারবেন।</p></div></div><div class="card"><h3>নতুন নোটিফিকেশন পাঠান</h3><label>বার্তার শিরোনাম</label><input id="noticeTitle" maxlength="100" placeholder="যেমন: নতুন মক টেস্ট প্রকাশিত হয়েছে"><label>বার্তার বিবরণ</label><textarea id="noticeBody" maxlength="1500" rows="5" placeholder="শিক্ষার্থীদের জন্য সম্পূর্ণ বার্তা লিখুন..."></textarea><label>বার্তার ধরন</label><select id="noticeType"><option value="general">সাধারণ ঘোষণা</option><option value="exam">মক টেস্ট / পরীক্ষা</option><option value="job">চাকরির বিজ্ঞপ্তি</option><option value="result">রেজাল্ট</option><option value="urgent">জরুরি বার্তা</option></select><label>ঐচ্ছিক লিংক (https:// দিয়ে শুরু)</label><input id="noticeLink" type="url" placeholder="https://... (ঐচ্ছিক)"><p class="muted">এই বার্তাটি সকল লগইন করা শিক্ষার্থীর Notification বিভাগে দেখা যাবে।</p><button style="width:100%" onclick="sendStudentNotification()">📨 সকল শিক্ষার্থীকে পাঠান</button></div><div class="card"><div class="row"><h3>পাঠানো বার্তার ইতিহাস</h3><button class="secondary" onclick="loadNotificationHistory()">↻ Refresh</button></div><div id="noticeHistory"><p class="muted">ইতিহাস লোড হচ্ছে...</p></div></div>`}
 async function sendStudentNotification(){
   const currentUser = auth && auth.currentUser;
-  const expectedUID = "n08JgaUskKSWUGMODan6br5OGd53";
   const projectId = (firebase && firebase.app && firebase.app().options.projectId) || CFG.projectId;
 
   if (!db || !currentUser) {
     return msg('Firebase-এ Admin Login পাওয়া যায়নি। আবার Login করুন।');
   }
 
-  console.log('Notification Diagnostic:', {
+  // Admin permission is enforced by Firestore Security Rules.
+  // Do not block the signed-in user with a duplicate client-side UID check.
+  console.info('Admin notification diagnostic:', {
     signedInUID: currentUser.uid,
-    expectedUID: expectedUID,
     projectId: projectId
   });
-
-  if (currentUser.uid !== expectedUID) {
-    return msg('ভুল Admin অ্যাকাউন্ট দিয়ে Login করা হয়েছে। বর্তমান UID: ' + currentUser.uid);
-  }
 
   if (projectId !== 'wb-exam-mock-hub-bf095-10b68') {
     return msg('ভুল Firebase Project-এ সংযোগ হয়েছে: ' + projectId);
