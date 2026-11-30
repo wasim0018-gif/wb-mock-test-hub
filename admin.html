@@ -23,7 +23,7 @@ function deleteJob(jid){if(!confirm('এই Job Notification মুছবেন?
 function messagesView(){return `<div class="row"><div><h1>🔔 Student Notifications</h1><p class="muted">এখান থেকে সব শিক্ষার্থীর অ্যাপে বার্তা পাঠাতে পারবেন।</p></div></div><div class="card"><h3>নতুন নোটিফিকেশন পাঠান</h3><label>বার্তার শিরোনাম</label><input id="noticeTitle" maxlength="100" placeholder="যেমন: নতুন মক টেস্ট প্রকাশিত হয়েছে"><label>বার্তার বিবরণ</label><textarea id="noticeBody" maxlength="1500" rows="5" placeholder="শিক্ষার্থীদের জন্য সম্পূর্ণ বার্তা লিখুন..."></textarea><label>বার্তার ধরন</label><select id="noticeType"><option value="general">সাধারণ ঘোষণা</option><option value="exam">মক টেস্ট / পরীক্ষা</option><option value="job">চাকরির বিজ্ঞপ্তি</option><option value="result">রেজাল্ট</option><option value="urgent">জরুরি বার্তা</option></select><label>ঐচ্ছিক লিংক (https:// দিয়ে শুরু)</label><input id="noticeLink" type="url" placeholder="https://... (ঐচ্ছিক)"><p class="muted">এই বার্তাটি সকল লগইন করা শিক্ষার্থীর Notification বিভাগে দেখা যাবে।</p><button style="width:100%" onclick="sendStudentNotification()">📨 সকল শিক্ষার্থীকে পাঠান</button></div><div class="card"><div class="row"><h3>পাঠানো বার্তার ইতিহাস</h3><button class="secondary" onclick="loadNotificationHistory()">↻ Refresh</button></div><div id="noticeHistory"><p class="muted">ইতিহাস লোড হচ্ছে...</p></div></div>`}
 async function sendStudentNotification(){
   const currentUser = auth && auth.currentUser;
-  const expectedUID = "LI9N2KCdzYNFQQ89gu9azwsksFo1";
+  const expectedUID = "n08JgaUskKSWUGMODan6br5OGd53";
   const projectId = (firebase && firebase.app && firebase.app().options.projectId) || CFG.projectId;
 
   if (!db || !currentUser) {
