@@ -3,7 +3,9 @@
 
 .rich-editor-wrap{border:1px solid #dfe2ee;border-radius:14px;overflow:hidden;background:#fff;margin:8px 0 15px}.rich-toolbar{display:flex;gap:6px;flex-wrap:wrap;padding:9px;background:#f4f5fb;border-bottom:1px solid #e3e5ef;align-items:center}.rich-toolbar button{padding:8px 10px;min-width:35px;border-radius:8px;font-size:13px}.rich-toolbar select{width:auto;min-width:105px;margin:0;padding:7px;font-size:12px}.rich-toolbar input[type=color]{width:36px;height:34px;padding:2px;margin:0;border:1px solid #ddd;border-radius:8px}.rich-editable{min-height:230px;max-height:520px;overflow:auto;padding:16px;outline:none;line-height:1.8;color:#25283b;font-family:inherit}.rich-editable:empty:before{content:attr(data-placeholder);color:#9aa0af}.rich-editable h1{font-size:28px}.rich-editable h2{font-size:23px}.rich-editable h3{font-size:19px}.rich-editable blockquote{border-left:4px solid #5145c7;padding:8px 13px;background:#f5f4ff;margin:10px 0}.rich-help{padding:8px 12px;background:#fafaff;border-top:1px solid #eceefa;color:#72798d;font-size:11px}.rich-preview{padding:16px;border:1px dashed #c9cce0;border-radius:12px;margin-top:10px;background:#fff;line-height:1.8}.rich-preview h1,.rich-preview h2,.rich-preview h3{line-height:1.35}.rich-preview img{max-width:100%}@media(max-width:600px){.rich-toolbar{gap:5px}.rich-toolbar button{padding:8px;min-width:32px}.rich-editable{min-height:190px}}
 </style></head><body><div id="root"></div><div class="toast" id="toast"></div><script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script><script>
-const CFG={apiKey:"AIzaSyB71SyzA8YpbM36AL3-OGHgcJ9E974qNDc",authDomain:"wb-exam-mock-hub-bf095-10b68.firebaseapp.com",projectId:"wb-exam-mock-hub-bf095-10b68",storageBucket:"wb-exam-mock-hub-bf095-10b68.firebasestorage.app",messagingSenderId:"260431514547",appId:"1:260431514547:web:87cdb191e4a019d8a6c9",databaseURL:"https://wb-exam-mock-hub-bf095-10b68-default-rtdb.asia-southeast1.firebasedatabase.app"};let auth=null,db=null,user=null,admin=false,cloud=false,section='dashboard';let data={categories:[],exams:[],mocks:[],questions:[],jobs:[],publishedResults:[],studyMaterials:[]},sectionHistory=[],cloudQuestionsLoaded=false;
+const CFG={apiKey:"AIzaSyB71SyzA8YpbM36AL3-OGHgcJ9E974qNDc",authDomain:"wb-exam-mock-hub-bf095-10b68.firebaseapp.com",projectId:"wb-exam-mock-hub-bf095-10b68",storageBucket:"wb-exam-mock-hub-bf095-10b68.firebasestorage.app",messagingSenderId:"260431514547",appId:"1:260431514547:web:87cdb191e4a019d8a6c9",databaseURL:"https://wb-exam-mock-hub-bf095-10b68-default-rtdb.asia-southeast1.firebasedatabase.app"};let auth=null,db=null,rt=null,user=null,admin=false,cloud=false,section='dashboard';
+let liveUnsubs=[];
+const LIVE_ADMIN_UID='n08JgaUskKSWUGMODan6br5OGd53';let data={categories:[],exams:[],mocks:[],questions:[],jobs:[],publishedResults:[],studyMaterials:[]},sectionHistory=[],cloudQuestionsLoaded=false;
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function msg(s){let e=document.getElementById('toast');e.textContent=s;e.style.display='block';setTimeout(()=>e.style.display='none',2600)}function id(){return 'x'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 function loginView(){document.getElementById('root').innerHTML=`<div class="card login"><div style="text-align:center;font-size:34px">📘</div><h1 style="text-align:center;font-size:22px">WB Mock Test Hub: Test Series</h1><h2 style="text-align:center">Admin Login</h2><p class="muted" style="text-align:center">আপনার Admin Email ও Password দিয়ে সহজেই প্রবেশ করুন।</p><label for="email">Email Address</label><input id="email" type="email" autocomplete="username" placeholder="আপনার ইমেল লিখুন"><label for="pass">Password</label><input id="pass" type="password" autocomplete="current-password" placeholder="আপনার পাসওয়ার্ড লিখুন" onkeydown="if(event.key==='Enter')login()"><button style="width:100%;padding:13px" onclick="login()">Login</button><button class="secondary" style="width:100%;margin-top:9px" onclick="forgotPassword()">Forgot Password?</button><p class="muted" style="text-align:center;margin-top:14px">Cloud: ${cloud?'Connected':'Not connected'}</p></div>`}
 async function login(){if(!auth){msg('Firebase সংযোগ পাওয়া যায়নি');return}const email=document.getElementById('email').value.trim(),pass=document.getElementById('pass').value;if(!email||!pass)return msg('ইমেল ও পাসওয়ার্ড লিখুন');try{await auth.signInWithEmailAndPassword(email,pass)}catch(e){let m=e.code==='auth/user-not-found'?'এই ইমেল দিয়ে কোনও অ্যাকাউন্ট নেই':e.code==='auth/wrong-password'||e.code==='auth/invalid-credential'?'ইমেল অথবা পাসওয়ার্ড সঠিক নয়':e.code==='auth/invalid-email'?'সঠিক ইমেল ঠিকানা লিখুন':e.code==='auth/too-many-requests'?'অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন':e.message;msg(m)}}
@@ -137,30 +139,31 @@ function liveUsersView(){
  <div class="card stat"><strong id="lu-today">—</strong>আজকের আলাদা শিক্ষার্থী</div>
  <div class="card stat"><strong id="lu-tests">—</strong>এখন Mock Test দিচ্ছে</div>
  <div class="card stat"><strong id="lu-peak">—</strong>আজকের সর্বোচ্চ একসঙ্গে অনলাইন</div></div>
- <div class="card"><div class="row"><h3>বর্তমানে অনলাইন</h3><button class="secondary" onclick="liveUsersView()">Refresh</button></div><div id="lu-list" class="muted">লোড হচ্ছে...</div></div>
+ <div class="card"><div class="row"><h3>বর্তমানে অনলাইন</h3><button class="secondary" onclick="liveUsersView()">Refresh</button></div><div id="lu-list" class="muted">Realtime Database-এ সংযোগ হচ্ছে...</div></div>
  <div class="card"><h3>চলমান Mock Test</h3><div id="lu-test-list" class="muted">লোড হচ্ছে...</div></div>
- <p class="muted">এক UID-এর একাধিক ডিভাইস অনলাইন সংখ্যায় একজন হিসেবে গণনা হয়।</p>`;
+ <p class="muted">Peak Concurrent Users-এর নির্ভরযোগ্য ঐতিহাসিক হিসাবের জন্য Cloud Functions প্রয়োজন।</p>`;
  stopLiveListeners();
- if(!rt){document.getElementById('lu-list').textContent='Realtime Database সংযোগ নেই। CFG-তে Database URL বসান।';return;}
+ const status=document.getElementById('lu-list');
+ if(!rt){status.textContent='Realtime Database SDK চালু হয়নি। Firebase databaseURL এবং SDK পরীক্ষা করুন।';return;}
+ if(!auth||!auth.currentUser||auth.currentUser.uid!==LIVE_ADMIN_UID){status.textContent='Admin UID মেলেনি। এই Panel-এ লগইন করা UID: '+(auth?.currentUser?.uid||'লগইন নেই');return;}
  const d=new Date(),day=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
  const onlineRef=rt.ref('presence/online'),testsRef=rt.ref('presence/activeTests');
- const dailyRef=rt.ref('monitoring/dailyCounts/'+day),peakRef=rt.ref('monitoring/peak/'+day);
- async function update(){
-  try{
-   const vals=await Promise.all([onlineRef.once('value'),testsRef.once('value'),dailyRef.once('value'),peakRef.once('value')]);
-   const online=vals[0].val()||{},tests=vals[1].val()||{};
-   const ids=Object.keys(online).filter(uid=>Object.keys(online[uid]?.connections||{}).length>0),tids=Object.keys(tests);
-   document.getElementById('lu-online').textContent=ids.length;
-   document.getElementById('lu-today').textContent=Number(vals[2].val()||0);
-   document.getElementById('lu-tests').textContent=tids.length;
-   document.getElementById('lu-peak').textContent=Number(vals[3].val()||0);
-   document.getElementById('lu-list').innerHTML=ids.length?ids.map(uid=>`<div class="item">${esc(uid.slice(0,12))}… · Online</div>`).join(''):'কেউ অনলাইনে নেই';
-   document.getElementById('lu-test-list').innerHTML=tids.length?tids.map(uid=>`<div class="item">${esc(tests[uid]?.name||uid.slice(0,12))} · Mock: ${esc(tests[uid]?.mockId||'—')}</div>`).join(''):'এখন কেউ পরীক্ষা দিচ্ছে না';
-  }catch(e){const el=document.getElementById('lu-list');if(el)el.textContent='ডেটা পড়া যায়নি: '+e.message;}
+ const dailyRef=rt.ref('monitoring/daily/'+day),peakRef=rt.ref('monitoring/peak/'+day);
+ let cache={online:null,tests:null,daily:null,peak:null};
+ function paint(){
+  if(cache.online===null||cache.tests===null||cache.daily===null)return;
+  const online=cache.online||{},tests=cache.tests||{},daily=cache.daily||{};
+  const ids=Object.keys(online).filter(uid=>Object.keys(online[uid]?.connections||{}).length>0),tids=Object.keys(tests);
+  document.getElementById('lu-online').textContent=ids.length;
+  document.getElementById('lu-today').textContent=Object.keys(daily).length;
+  document.getElementById('lu-tests').textContent=tids.length;
+  document.getElementById('lu-peak').textContent=cache.peak===null?'—':Number(cache.peak||0);
+  document.getElementById('lu-list').innerHTML=ids.length?ids.map(uid=>`<div class="item">${esc(uid.slice(0,12))}… · Online</div>`).join(''):'কেউ অনলাইনে নেই';
+  document.getElementById('lu-test-list').innerHTML=tids.length?tids.map(uid=>`<div class="item">${esc(tests[uid]?.name||uid.slice(0,12))} · Mock: ${esc(tests[uid]?.mockId||'—')}</div>`).join(''):'এখন কেউ পরীক্ষা দিচ্ছে না';
  }
- update();const handler=()=>update();
- [onlineRef,testsRef,dailyRef,peakRef].forEach(ref=>ref.on('value',handler));
- liveUnsubs.push(()=>[onlineRef,testsRef,dailyRef,peakRef].forEach(ref=>ref.off('value',handler)));
+ function fail(e){const msgText='ডেটা পড়া যায়নি: '+(e?.message||e);status.textContent=msgText;const t=document.getElementById('lu-test-list');if(t)t.textContent=msgText;console.error('Live monitoring read error',e);}
+ const refs=[['online',onlineRef],['tests',testsRef],['daily',dailyRef],['peak',peakRef]];
+ refs.forEach(([key,ref])=>{const cb=snap=>{cache[key]=snap.val();paint();};const err=e=>fail(e);ref.on('value',cb,err);liveUnsubs.push(()=>ref.off('value',cb));});
 }
 
 function init(){try{if(window.firebase){if(!firebase.apps.length)firebase.initializeApp(CFG);auth=firebase.auth();db=firebase.firestore();try{rt=firebase.database()}catch(e){console.warn(e)}cloud=true;auth.onAuthStateChanged(async u=>{if(!u){user=null;loginView();return}user=u;try{let local=JSON.parse(localStorage.getItem('wbh_admin_content'));if(local)data=local;await pullCloud()}catch(e){}shell()})}}catch(e){console.warn(e);loginView()}if(!auth)loginView()}init();
