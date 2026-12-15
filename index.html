@@ -318,15 +318,13 @@ async function startStudentMonitoring(){
   liveConnectionRef=rt.ref('presence/online/'+uid+'/connections').push();
   await liveConnectionRef.onDisconnect().remove();
   await liveConnectionRef.set({connectedAt:now,lastSeen:firebase.database.ServerValue.TIMESTAMP});
+  console.info('Live presence connected');
+ }catch(e){console.error('Online presence write failed:',e);return;}
+ try{
+  const uid=auth.currentUser.uid,now=Date.now(),day=monitoringDateKey();
   const marker=rt.ref('monitoring/daily/'+day+'/'+uid);
-  const first=await marker.transaction(v=>v===null?{at:now}:undefined);
-  if(first.committed&&first.snapshot.val()?.at===now){
-   await rt.ref('monitoring/dailyCounts/'+day).transaction(v=>(Number(v)||0)+1);
-  }
-  const snap=await rt.ref('presence/online').once('value'),all=snap.val()||{};
-  const count=Object.values(all).filter(x=>Object.keys(x?.connections||{}).length>0).length;
-  await rt.ref('monitoring/peak/'+day).transaction(v=>Math.max(Number(v)||0,count));
- }catch(e){console.warn('Presence tracking:',e);}
+  await marker.transaction(v=>v===null?{at:now}:v);
+ }catch(e){console.error('Daily active marker failed:',e);}
 }
 async function stopStudentMonitoring(){
  try{if(liveTestRef){await liveTestRef.remove();liveTestRef=null;}if(liveConnectionRef){await liveConnectionRef.remove();liveConnectionRef=null;}}catch(e){console.warn(e);}
