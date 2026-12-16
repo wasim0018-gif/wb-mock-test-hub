@@ -171,14 +171,18 @@ function openAbout(){openModal(`<div class="row"><div><div class="eyebrow" style
 function setLang(v){lang='bn';localStorage.setItem('wbh_lang','bn');document.documentElement.lang='bn';msg('অ্যাপটি বাংলা ভাষায় ব্যবহারের জন্য নির্ধারিত');}
 function openModal(html){document.getElementById('sheet').innerHTML=html;document.getElementById('modal').classList.add('show');if(lang==='en')translateUI(document.getElementById('sheet'))}function closeModal(){document.getElementById('modal').classList.remove('show')}
 function welcome(){guestStart();}
-function guestStart(){
- if(!user||!user.uid||!user.demo)user={uid:'guest-student',displayName:'অতিথি',email:'',phone:'',demo:true,anonymous:false};
+async function guestStart(){
+ // Guest sessions use Firebase Anonymous Auth so each device/session has a unique UID
+ // and can safely write only its own presence record under authenticated RTDB rules.
+ try{
+  if(auth&&!auth.currentUser){const cred=await auth.signInAnonymously();user={uid:cred.user.uid,displayName:'অতিথি',email:'',phone:'',demo:true,anonymous:true};}
+  else if(auth&&auth.currentUser&&auth.currentUser.isAnonymous){user={uid:auth.currentUser.uid,displayName:'অতিথি',email:'',phone:'',demo:true,anonymous:true};}
+  else if(!user||!user.uid||!user.demo){user={uid:'guest-local-'+(localStorage.getItem('wbh_guest_session')||(()=>{const x='g'+Date.now().toString(36)+Math.random().toString(36).slice(2,9);localStorage.setItem('wbh_guest_session',x);return x})()),displayName:'অতিথি',email:'',phone:'',demo:true,anonymous:false};}
+ }catch(e){console.warn('Anonymous guest sign-in unavailable; using local guest mode:',e);if(!user||!user.uid||!user.demo)user={uid:'guest-local-'+(localStorage.getItem('wbh_guest_session')||'guest'),displayName:'অতিথি',email:'',phone:'',demo:true,anonymous:false};}
  document.body.classList.remove('onboarding');
  document.getElementById('bottom').classList.remove('hidden');
- loadLocal();
- showDashboard();
- subscribeStudentNotifications();
- loadGuestContent();
+ loadLocal();showDashboard();subscribeStudentNotifications();loadGuestContent();
+ if(user?.demo)startStudentMonitoring();
 }
 async function loadGuestContent(){
  if(!db)return;
@@ -195,7 +199,7 @@ function authMode(m){mode=m==='register'?'register':'login';const isReg=mode==='
 async function forgotStudentPassword(){const email=(document.getElementById('studentEmail')?.value||'').trim();if(!email){msg('প্রথমে আপনার ইমেল ঠিকানা লিখুন');return}try{await auth.sendPasswordResetEmail(email);msg('পাসওয়ার্ড রিসেট লিংক আপনার ইমেলে পাঠানো হয়েছে')}catch(e){console.error('Password reset failed',e);msg(e.code==='auth/user-not-found'?'এই ইমেলে কোনো অ্যাকাউন্ট পাওয়া যায়নি':'রিসেট লিংক পাঠানো যায়নি। ইমেল ঠিকানা পরীক্ষা করুন।')}}
 async function authSubmit(){const email=(document.getElementById('studentEmail')?.value||'').trim().toLowerCase(),password=document.getElementById('studentPassword')?.value||'',name=(document.getElementById('studentName')?.value||'').trim(),dob=document.getElementById('studentDob')?.value||'';if(!email){msg('ইমেল ঠিকানা লিখুন');return}if(!/^\S+@\S+\.\S+$/.test(email)){msg('সঠিক ইমেল ঠিকানা লিখুন');return}if(password.length<6){msg('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে');return}if(mode==='register'){if(!name){msg('আপনার পুরো নাম লিখুন');return}if(!dob){msg('জন্মতারিখ নির্বাচন করুন');return}if(new Date(dob+'T00:00:00')>new Date()){msg('সঠিক জন্মতারিখ দিন');return}}if(!auth){msg('লগইন পরিষেবা সংযোগ করা যায়নি। ইন্টারনেট পরীক্ষা করুন।');return}const btn=document.getElementById('simpleLoginBtn');if(btn){btn.disabled=true;btn.textContent='অপেক্ষা করুন…'}try{await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);let cred;if(mode==='register'){const current=auth.currentUser;if(current&&current.isAnonymous){const credential=firebase.auth.EmailAuthProvider.credential(email,password);cred=await current.linkWithCredential(credential)}else{cred=await auth.createUserWithEmailAndPassword(email,password)}if(name)await cred.user.updateProfile({displayName:name});}else{if(auth.currentUser?.isAnonymous)await auth.signOut();cred=await auth.signInWithEmailAndPassword(email,password)}const fbUser=cred.user||auth.currentUser;let profile={name:mode==='register'?name:(fbUser.displayName||''),dob:mode==='register'?dob:''};if(mode!=='register'){try{profile=JSON.parse(localStorage.getItem('wbh_student_profile_'+fbUser.uid)||'null')||JSON.parse(localStorage.getItem('wbh_student_profile')||'null')||profile}catch(e){}}if(!profile.name)profile.name=fbUser.displayName||email.split('@')[0];if(mode==='register'||profile.name){localStorage.setItem('wbh_student_profile',JSON.stringify(profile));localStorage.setItem('wbh_student_profile_'+fbUser.uid,JSON.stringify(profile))}user={uid:fbUser.uid,displayName:profile.name,email:fbUser.email||email,phone:'',dob:profile.dob||'',demo:false,anonymous:false};loadLocal();await fetchCloud();await trackStudentAnalytics(mode==='register');subscribeStudentNotifications();startStudentMonitoring();showDashboard()}catch(e){console.error('Student authentication failed',e);let m='লগইন করা যায়নি। ইমেল ও পাসওয়ার্ড পরীক্ষা করে আবার চেষ্টা করুন।';if(e.code==='auth/email-already-in-use')m='এই ইমেল দিয়ে আগে অ্যাকাউন্ট তৈরি হয়েছে। লগইন অপশন ব্যবহার করুন।';else if(e.code==='auth/weak-password')m='আরও শক্তিশালী পাসওয়ার্ড দিন (কমপক্ষে ৬ অক্ষর)।';else if(e.code==='auth/invalid-credential'||e.code==='auth/wrong-password'||e.code==='auth/user-not-found')m='ইমেল অথবা পাসওয়ার্ড সঠিক নয়।';else if(e.code==='auth/credential-already-in-use')m='এই ইমেল দিয়ে অন্য অ্যাকাউন্ট রয়েছে। লগইন অপশন ব্যবহার করুন।';msg(m);if(btn){btn.disabled=false;btn.textContent=mode==='register'?'✨ অ্যাকাউন্ট তৈরি করুন':'🎓 লগইন করুন'}}}
 
-function demoLogin(){user={uid:'demo-student',displayName:'Demo Student',email:'',phone:'',demo:true};loadLocal();showDashboard();}
+function demoLogin(){guestStart();}
 async function logout(){await stopStudentMonitoring();try{if(auth&&auth.currentUser)await auth.signOut()}catch(e){console.warn('Sign out failed',e)}user=null;results=[];if(notificationUnsub){notificationUnsub();notificationUnsub=null;notificationSubUid=null}chosenExam=null;quiz=null;welcome()}
 
 function appBack(){
@@ -379,27 +383,34 @@ function analyticsPage(){let n=results.length,sorted=results.slice().sort((a,b)=
 
 // Live monitoring helpers. Requires Realtime Database URL and secure Database Rules.
 let liveConnectionRef=null,liveTestRef=null;
-function monitoringReady(){return !!(rt&&auth&&auth.currentUser&&user&&!user.demo);}
+function monitoringReady(){return !!(rt&&auth&&auth.currentUser&&user);}
 function monitoringDateKey(){const d=new Date();return d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');}
-// Lightweight account analytics: one profile per UID and one marker per UID/day.
+// Account analytics are recorded only for registered (non-anonymous) students.
 async function trackStudentAnalytics(isSignup=false){
  if(!rt||!auth||!auth.currentUser||!user||user.demo||auth.currentUser.isAnonymous)return;
  const uid=auth.currentUser.uid,day=monitoringDateKey(),base=rt.ref('analytics/users/'+uid),now=Date.now();
  try{
-  await base.transaction(v=>{v=v||{};if(!v.firstSeenAt)v.firstSeenAt=now;if(isSignup&&!v.signupAt)v.signupAt=now;v.lastLoginAt=now;v.lastLoginDay=day;return v;});
-  await rt.ref('analytics/dailyLogins/'+day+'/'+uid).transaction(v=>v===null?{at:now}:v);
+  await base.transaction(v=>{v=v||{};if(!v.firstSeenAt)v.firstSeenAt=now;if(isSignup&&!v.signupAt)v.signupAt=now;v.lastLoginAt=now;v.lastLoginDay=day;v.name=user.displayName||auth.currentUser.displayName||'Student';v.email=auth.currentUser.email||'';v.userType='login';return v;});
+  await rt.ref('analytics/dailyLogins/'+day+'/'+uid).transaction(v=>v===null?{at:now,name:user.displayName||'Student',userType:'login'}:v);
  }catch(e){console.warn('Account analytics write failed:',e);}
 }
 async function startStudentMonitoring(){
  if(!monitoringReady())return;
  try{
   if(liveConnectionRef)try{await liveConnectionRef.remove()}catch(e){}
-  const uid=auth.currentUser.uid,now=Date.now(),day=monitoringDateKey();
-  liveConnectionRef=rt.ref('presence/online/'+uid+'/connections').push();
-  await liveConnectionRef.onDisconnect().remove();
-  await liveConnectionRef.set({connectedAt:now,lastSeen:firebase.database.ServerValue.TIMESTAMP});
-  const marker=rt.ref('monitoring/daily/'+day+'/'+uid);
-  await marker.transaction(v=>v===null?{at:now}:v);
+  const uid=auth.currentUser.uid,now=Date.now(),day=monitoringDateKey(),isGuest=!!(auth.currentUser.isAnonymous||user.demo);
+  if(isGuest){
+   liveConnectionRef=rt.ref('presence/guestOnline/'+uid);
+   await liveConnectionRef.onDisconnect().remove();
+   await liveConnectionRef.set({uid,mode:'demo',name:'অতিথি',connectedAt:now,lastSeen:firebase.database.ServerValue.TIMESTAMP});
+   await rt.ref('monitoring/guestDaily/'+day+'/'+uid).transaction(v=>v===null?{at:now,mode:'demo',name:'অতিথি'}:v);
+  }else{
+   liveConnectionRef=rt.ref('presence/online/'+uid+'/connections').push();
+   await liveConnectionRef.onDisconnect().remove();
+   await liveConnectionRef.set({connectedAt:now,lastSeen:firebase.database.ServerValue.TIMESTAMP,mode:'login'});
+   const marker=rt.ref('monitoring/daily/'+day+'/'+uid);
+   await marker.transaction(v=>v===null?{at:now,mode:'login',name:user.displayName||'Student',email:auth.currentUser.email||''}:v);
+  }
  }catch(e){console.warn('Presence tracking:',e);}
 }
 async function stopStudentMonitoring(){
@@ -431,9 +442,9 @@ function init(){
      if(!user||user.uid!==u.uid){
       let saved=null;
       try{saved=JSON.parse(localStorage.getItem('wbh_student_profile_'+u.uid)||'null')||JSON.parse(localStorage.getItem('wbh_student_profile')||'null')}catch(e){}
-      user={uid:u.uid,displayName:saved?.name||u.displayName||(u.email||'').split('@')[0]||'Student',email:u.email||'',dob:saved?.dob||'',phone:'',anonymous:!!u.isAnonymous};
-      loadLocal();await fetchCloud();
-      if(!u.isAnonymous)showDashboard();else if(user?.demo)showDashboard();
+      user={uid:u.uid,displayName:u.isAnonymous?'অতিথি':(saved?.name||u.displayName||(u.email||'').split('@')[0]||'Student'),email:u.email||'',dob:saved?.dob||'',phone:'',anonymous:!!u.isAnonymous,demo:!!u.isAnonymous};
+      loadLocal();if(!u.isAnonymous)await fetchCloud();
+      if(!u.isAnonymous||user?.demo)showDashboard();
      }
      subscribeStudentNotifications();trackStudentAnalytics(false);startStudentMonitoring();
     }else{
