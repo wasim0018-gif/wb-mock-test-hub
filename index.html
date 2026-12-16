@@ -413,7 +413,40 @@ async function setActiveTestMonitoring(mockId){
 }
 async function clearActiveTestMonitoring(){try{if(liveTestRef){await liveTestRef.remove();liveTestRef=null;}}catch(e){console.warn(e);}}
 
-function init(){lang='bn';document.documentElement.lang='bn';updateNavLanguage();applyTheme();history.replaceState({wbApp:true},'','#app');history.pushState({wbApp:true},'','#app');try{if(window.firebase){if(!firebase.apps.length)firebase.initializeApp(CFG);auth=firebase.auth();db=firebase.firestore();try{rt=firebase.database()}catch(e){console.warn(e)}cloud=true;auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(e=>console.warn("Auth persistence setup:",e));auth.onAuthStateChanged(async u=>{if(u){if(!user||user.uid!==u.uid){let saved=null;try{saved=JSON.parse(localStorage.getItem('wbh_student_profile_'+u.uid)||'null')||JSON.parse(localStorage.getItem('wbh_student_profile')||'null')}catch(e){}user={uid:u.uid,displayName:saved?.name||u.displayName||(u.email||'').split('@')[0]||'Student',email:u.email||'',dob:saved?.dob||'',phone:'',anonymous:!!u.isAnonymous};loadLocal();await fetchCloud();if(!u.isAnonymous)showDashboard();else if(user?.demo)showDashboard()}subscribeStudentNotifications();trackStudentAnalytics(false);startStudentMonitoring()}else{if(notificationUnsub){notificationUnsub();notificationUnsub=null}studentNotifications=[];updateNotificationBadge()}})}}catch(e){console.warn(e)}seedDemo();try{let old=JSON.parse(localStorage.getItem('wbh_demo_content'));if(old)content=old}catch(e){}let remembered=localStorage.getItem('wbh_student_demo');if(remembered){try{user=JSON.parse(remembered);loadLocal()}catch(e){user=null}}if(user&&!user.demo)showDashboard();else guestStart()}
+function init(){
+ lang='bn';document.documentElement.lang='bn';updateNavLanguage();applyTheme();
+ history.replaceState({wbApp:true},'','#app');history.pushState({wbApp:true},'','#app');
+ try{
+  if(window.firebase){
+   if(!firebase.apps.length)firebase.initializeApp(CFG);
+   auth=firebase.auth();db=firebase.firestore();
+   try{rt=firebase.database()}catch(e){console.warn(e)}
+   cloud=true;
+   auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(e=>console.warn('Auth persistence setup:',e));
+   auth.onAuthStateChanged(async u=>{
+    if(u){
+     if(!user||user.uid!==u.uid){
+      let saved=null;
+      try{saved=JSON.parse(localStorage.getItem('wbh_student_profile_'+u.uid)||'null')||JSON.parse(localStorage.getItem('wbh_student_profile')||'null')}catch(e){}
+      user={uid:u.uid,displayName:saved?.name||u.displayName||(u.email||'').split('@')[0]||'Student',email:u.email||'',dob:saved?.dob||'',phone:'',anonymous:!!u.isAnonymous};
+      loadLocal();await fetchCloud();
+      if(!u.isAnonymous)showDashboard();else if(user?.demo)showDashboard();
+     }
+     subscribeStudentNotifications();trackStudentAnalytics(false);startStudentMonitoring();
+    }else{
+     // Firebase reports signed-out state for Guest Mode; keep its public notification listener alive.
+     if(user&&user.demo){subscribeStudentNotifications()}
+     else{if(notificationUnsub){notificationUnsub();notificationUnsub=null}studentNotifications=[];updateNotificationBadge()}
+    }
+   });
+  }
+ }catch(e){console.warn(e)}
+ seedDemo();
+ try{let old=JSON.parse(localStorage.getItem('wbh_demo_content'));if(old)content=old}catch(e){}
+ let remembered=localStorage.getItem('wbh_student_demo');
+ if(remembered){try{user=JSON.parse(remembered);loadLocal()}catch(e){user=null}}
+ if(user&&!user.demo)showDashboard();else guestStart();
+}
 const _demoLogin=demoLogin;demoLogin=function(){_demoLogin();localStorage.setItem('wbh_student_demo',JSON.stringify(user))};const _logout=logout;logout=function(){localStorage.removeItem('wbh_student_demo');_logout()};
 window.addEventListener('beforeunload',()=>{if(quiz)clearInterval(tick)});window.addEventListener('pagehide',()=>{stopStudentMonitoring()});init();
 document.addEventListener('DOMContentLoaded',applyTheme);
